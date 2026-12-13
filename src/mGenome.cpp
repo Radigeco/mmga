@@ -103,7 +103,8 @@ namespace mmga {
                 }
             }
         } else { // only mutate the ones we need to
-            for (n = 0; n < nMut; n++) {
+            int count = (int) nMut;
+            for (n = 0; n < count; n++) {
                 int idx = GARandomInt(0, length);
                 float value = child.gene(idx);
                 if (child.alleleset(idx).type() == GAAllele::ENUMERATED ||

@@ -65,17 +65,32 @@ class logger : public std::stringstream
 
     //--------------------------------------------------------------------------
 
+    static const char* file_basename(const char* path)
+    {
+        if (!path) return "";
+        const char* slash = std::strrchr(path, '/');
+        const char* bslash = std::strrchr(path, '\\');
+        const char* sep = (slash && bslash) ? ((slash > bslash) ? slash : bslash) : (slash ? slash : bslash);
+        return sep ? (sep + 1) : path;
+    }
+
     void buff_preamb()
     {
         time_t rawtime;
         time(&rawtime);
-        tm * timeinfo;
-        timeinfo = localtime(&rawtime);
+        tm tm_buf{};
+#ifdef _WIN32
+        localtime_s(&tm_buf, &rawtime);
+        tm * timeinfo = &tm_buf;
+#else
+        tm * timeinfo = localtime_r(&rawtime, &tm_buf);
+#endif
+        if (!timeinfo) return;
 
         *this << mColor << "[" << timeinfo->tm_mon+1 << "/" << timeinfo->tm_mday 
         << " " << std::setw(2) << std::setfill('0') << timeinfo->tm_hour << ":" 
         << std::setw(2) << timeinfo->tm_min << ":" << std::setw(2) << 
-        timeinfo->tm_sec << " " << compact(basename(mFile), mFileWidth) << " "
+        timeinfo->tm_sec << " " << compact(file_basename(mFile), mFileWidth) << " "
         << compact(mFunction, mFunctionWidth) << " " << std::setw(mLineWidth) << 
         std::setfill(' ') << mLine << "] " << color::reset;
     }
