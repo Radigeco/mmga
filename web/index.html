@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MMGA — WebGPU Matrix Multiplication Genetic Algorithm</title>
+    <meta
+      name="description"
+      content="Browser-based WebGPU genetic algorithm searching for noncommutative bilinear matrix multiplication algorithms (Strassen 2x2x7, Laderman 3x3x23)."
+    />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="stylesheet" href="./src/style.css" />
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a href="./" class="brand" aria-label="MMGA Home">
+        <svg class="brand-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="7" height="7" rx="1.5" />
+          <rect x="14" y="3" width="7" height="7" rx="1.5" />
+          <rect x="3" y="14" width="7" height="7" rx="1.5" />
+          <path d="M14 17.5h7M17.5 14v7" />
+        </svg>
+        <span class="brand-title">MMGA</span>
+        <span class="brand-sub">WebGPU Tensor Search</span>
+      </a>
+      <div class="header-badges">
+        <span id="backend-badge" class="badge badge-muted">Detecting GPU...</span>
+        <a
+          href="https://github.com/Radigeco/mmga"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="gh-link"
+          title="View source on GitHub"
+        >
+          GitHub
+        </a>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="card controls-card" aria-label="Simulation Controls">
+        <div class="controls-top">
+          <div class="preset-group">
+            <label for="preset-select">Problem</label>
+            <select id="preset-select">
+              <option value="2x2x7" selected>2x2x7 (Strassen — 84 genes)</option>
+              <option value="3x3x23">3x3x23 (Laderman — 621 genes)</option>
+              <option value="3x3x22">3x3x22 (Open search — 594 genes)</option>
+              <option value="2x2x8">2x2x8 (Standard — 96 genes)</option>
+            </select>
+          </div>
+
+          <div class="btn-group">
+            <button id="btn-start" class="btn btn-primary" type="button">Start</button>
+            <button id="btn-pause" class="btn btn-secondary" type="button" disabled>Pause</button>
+            <button id="btn-reset" class="btn btn-ghost" type="button">Reset</button>
+            <button id="btn-verify-known" class="btn btn-ghost" type="button" title="Evaluate known exact Strassen / Laderman genome">
+              Verify Known
+            </button>
+          </div>
+        </div>
+
+        <div class="params-grid">
+          <label class="param">
+            <span>Population <strong id="val-pop">1024</strong></span>
+            <input id="inp-pop" type="range" min="128" max="8192" step="128" value="1024" />
+          </label>
+          <label class="param">
+            <span>Mutation Rate <strong id="val-pmut">0.020</strong></span>
+            <input id="inp-pmut" type="range" min="0.001" max="0.15" step="0.001" value="0.02" />
+          </label>
+          <label class="param">
+            <span>Crossover <strong id="val-pcross">0.85</strong></span>
+            <input id="inp-pcross" type="range" min="0" max="1" step="0.05" value="0.85" />
+          </label>
+          <label class="param">
+            <span>Replacement <strong id="val-prepl">0.50</strong></span>
+            <input id="inp-prepl" type="range" min="0.1" max="0.9" step="0.05" value="0.50" />
+          </label>
+          <label class="param">
+            <span>Backend</span>
+            <select id="backend-select">
+              <option value="auto" selected>Auto (WebGPU preferred)</option>
+              <option value="webgpu">WebGPU</option>
+              <option value="cpu">CPU (JS)</option>
+            </select>
+          </label>
+        </div>
+
+        <div id="turnstile-gate" class="turnstile-gate" hidden>
+          <span id="turnstile-status" class="turnstile-status">Complete human check to enable GPU run:</span>
+          <div id="turnstile-widget"></div>
+        </div>
+      </section>
+
+      <section class="stats-grid" aria-label="Live Metrics">
+        <div class="stat-card">
+          <span class="stat-label">Generation</span>
+          <strong id="stat-gen" class="stat-value">0</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Best Fitness</span>
+          <strong id="stat-best" class="stat-value accent">0.000000</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Avg / Worst</span>
+          <strong id="stat-avg" class="stat-value">0.0000 / 0.0000</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Speed</span>
+          <strong id="stat-speed" class="stat-value">0 eval/s</strong>
+        </div>
+      </section>
+
+      <section class="card chart-card" aria-label="Fitness History">
+        <div class="card-header">
+          <h2>Fitness Convergence</h2>
+          <div class="legend">
+            <span><i class="dot dot-best"></i>Best</span>
+            <span><i class="dot dot-avg"></i>Average</span>
+            <span><i class="dot dot-worst"></i>Worst</span>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="fitness-chart"></canvas>
+        </div>
+      </section>
+
+      <section class="card genome-card" aria-label="Best Genome Inspector">
+        <div class="card-header">
+          <h2>Best Genome Tensors (A, B, C)</h2>
+          <div class="btn-group">
+            <label class="toggle-label">
+              <input id="chk-round" type="checkbox" />
+              <span>Snap to {-1, -0.5, 0, 0.5, 1}</span>
+            </label>
+            <button id="btn-copy-genome" class="btn btn-ghost btn-sm" type="button">Copy Vector</button>
+          </div>
+        </div>
+        <div id="genome-summary" class="genome-summary">Run the GA or click "Verify Known" to inspect tensor coefficients.</div>
+        <pre id="genome-output" class="genome-output"></pre>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>MMGA — Originally C++ / OpenCL (2012), ported to WebGPU + TypeScript</span>
+    </footer>
+
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
