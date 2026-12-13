@@ -1,11 +1,11 @@
-#GALIB headers & LIBS
-GAINC=/home/andrasjoo/work/programming/libs/include
-GALIB=/home/andrasjoo/work/programming/libs/lib
+# GALib headers & libs (override via: make GAINC=... GALIB=...)
+GAINC ?= /usr/local/include
+GALIB ?= /usr/local/lib
 
-#ARMADILLO headers
-ARMAINC=/home/andrasjoo/work/programming/libs/include/armadillo
+# Armadillo headers
+ARMAINC ?= /usr/include
 
-#OPENCL headers
-OPENCLINC=/opt/cuda/include/
+# OpenCL headers
+OPENCLINC ?= /usr/include
 
 

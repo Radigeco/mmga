@@ -32,12 +32,12 @@ TESTDEP=$(TESTOBJ:.o=.d)
 #each cl* is assumed to be an opencl kernel
 CLSRC=$(wildcard $(MMSRC)/cl*.cpp)
 
-CXX=g++
-CXXFLAGS=-std=c++0x -g3 -O3 -Wall  -mtune=native
-INC=-I$(MMINC) -I$(GAINC) -I$(ARMAINC) -I$(OPENCLINC) 
-LIB=-lmmga -lga -lm -larmadillo -lpthread -lOpenCL -lrt
-LIBPATH=-L$(GALIB) -L$(MMBIN)
-LDFLAGS=
+CXX ?= g++
+CXXFLAGS ?= -std=c++11 -g3 -O3 -Wall -mtune=native
+INC = -I$(MMINC) $(addprefix -I,$(sort $(GAINC) $(ARMAINC) $(OPENCLINC)))
+LIB = -lmmga -lga -lm -larmadillo -lpthread -lOpenCL -lrt
+LIBPATH = -L$(MMBIN) $(addprefix -L,$(GALIB))
+LDFLAGS ?=
 
 YELLOW=\e[00;33m
 GREEN=\e[00;32m
@@ -52,25 +52,29 @@ RESET=\e[00m
 #	@echo $(TESTSRC)
 #	@echo $(DLL)
 
+.PHONY: all clean
+
 all: $(DLL) $(TESTBIN)
 
-$(DLL): $(DLLOBJ)
+$(MMBIN):
+	@mkdir -p $@
+
+$(DLL): $(DLLOBJ) | $(MMBIN)
 	@echo -e '$(GREEN)[Creating library $@]$(RESET)'
-	@ar -cr -o $@ $^
+	@ar rcs $@ $^
 
 #include dependencies
--include $(DLLDEP)
+-include $(DLLDEP) $(TESTDEP)
 
 #stop make deleting the intermediate .o files
 .SECONDARY:
-$(MMBIN)/%.o : $(MMSRC)/%.cpp 
+$(MMBIN)/%.o : $(MMSRC)/%.cpp | $(MMBIN)
 	@echo -e '$(YELLOW)[Compiling $<]$(RESET)'
-	@$(CXX) -c $(CXXFLAGS) $(INC) -o $@ $< 	
-	@$(CXX) -MM $(CXXFLAGS) $(INC) $(MMSRC)/$*.cpp > $(MMBIN)/$*.d	
+	@$(CXX) -c $(CXXFLAGS) -MMD -MP $(INC) -o $@ $<
 
-$(MMBIN)/%.bin : $(MMBIN)/%.o $(DLL)
+$(MMBIN)/%.bin : $(MMBIN)/%.o $(DLL) | $(MMBIN)
 	@echo -e '$(GREEN)[Linking $@]$(RESET)'
-	@$(CXX) $(LDFLAGS) $< $(LIBPATH) $(LIB) -o $@ 
+	@$(CXX) $(LDFLAGS) $< $(LIBPATH) $(LIB) -o $@
 
 
 clean:

@@ -73,6 +73,7 @@ namespace mmga {
 
         // Create the compute kernel in the program
         kernel_obj = clCreateKernel(program, kernel_name, &err);
+        clReleaseProgram(program);
         if (!kernel_obj || err != CL_SUCCESS) {
             cerr << "Error: Failed to create compute kernel!" << endl << err << endl;
             exit(EXIT_FAILURE);
@@ -113,14 +114,14 @@ namespace mmga {
         cl_mem cl_kron;
         //all operations must be performed using ctx
         mGPUContext * ctx = mGPUContext::getContext();
-        int A_size = pop.size() * ((mGenome&) pop.individual(0)).length() / 3;
-        cout << "popsize:" << pop.size() << endl;
+        int mat_floats = ((mGenome&) pop.individual(0)).length() / 3;
+        int pop_sz = pop.size();
+        int A_size = pop_sz * mat_floats;
+        cout << "popsize:" << pop_sz << endl;
         A = new float[A_size];
         B = new float[A_size];
         C = new float[A_size];
-        ctx->global_size = pop.size();
-        ctx->local_size = 1; //comment
-        R = new float[ctx->global_size];
+        R = new float[pop_sz];
         delta = ((mGenome&) pop.individual(0)).matrixSize();
         sigma = ((mGenome&) pop.individual(0)).numberOfMultiplications();
 
@@ -136,19 +137,29 @@ namespace mmga {
                             for (int n = 0; n < delta; ++n)
                                 kron[p++] = (i == n) * (j == k) * (l == m);
 
-
-        // cout << "ctx->global_size:" << ctx->global_size << endl;
-        //cout << "nrmul:" << sigma << endl;
-        //cout << "msize:" << delta << endl;
-
         mPArrayAdapter()(pop, A, B, C);
 
-        //todo: reuse (if possible) the float array between evaluations	(later)
+        // Batch GPU allocations to stay within CL_DEVICE_MAX_MEM_ALLOC_SIZE / VRAM limits (-4 fix)
+        cl_ulong max_alloc = 0;
+        clGetDeviceInfo(ctx->device, CL_DEVICE_MAX_MEM_ALLOC_SIZE, sizeof(max_alloc), &max_alloc, NULL);
+        int max_batch = pop_sz;
+        if (max_alloc > 0 && mat_floats > 0) {
+            // Leave headroom across the 3 coefficient buffers (A, B, C)
+            cl_ulong safe_bytes = max_alloc / 4;
+            int cap = (int) (safe_bytes / (sizeof (float) * mat_floats));
+            if (cap < 1) cap = 1;
+            if (cap < max_batch) max_batch = cap;
+        }
+        if (max_batch > 65536) max_batch = 65536;
 
-        // Allocation of device memory
-        cl_A = clCreateBuffer(ctx->context, CL_MEM_READ_ONLY, sizeof (float) * A_size, NULL, NULL);
-        cl_B = clCreateBuffer(ctx->context, CL_MEM_READ_ONLY, sizeof (float) * A_size, NULL, NULL);
-        cl_C = clCreateBuffer(ctx->context, CL_MEM_READ_ONLY, sizeof (float) * A_size, NULL, NULL);
+        int batch_floats = max_batch * mat_floats;
+        ctx->local_size = 1;
+
+        // Allocation of device memory (sized for max_batch)
+        cl_int errA = CL_SUCCESS, errB = CL_SUCCESS, errC = CL_SUCCESS;
+        cl_A = clCreateBuffer(ctx->context, CL_MEM_READ_ONLY, sizeof (float) * batch_floats, NULL, &errA);
+        cl_B = clCreateBuffer(ctx->context, CL_MEM_READ_ONLY, sizeof (float) * batch_floats, NULL, &errB);
+        cl_C = clCreateBuffer(ctx->context, CL_MEM_READ_ONLY, sizeof (float) * batch_floats, NULL, &errC);
 
         //Allocation of delta, sigma parameters in CL
         cl_delta = clCreateBuffer(ctx->context, CL_MEM_READ_ONLY, sizeof (int), NULL, NULL);
@@ -157,40 +168,49 @@ namespace mmga {
         cl_kron = clCreateBuffer(ctx->context, CL_MEM_READ_ONLY, sizeof (float) * delta6, NULL, NULL);
 
         //Allocation of the Result multi dimensional arrays in CL
-        cl_R = clCreateBuffer(ctx->context, CL_MEM_READ_WRITE, sizeof (float) * ctx->global_size, NULL, NULL);
+        cl_R = clCreateBuffer(ctx->context, CL_MEM_READ_WRITE, sizeof (float) * max_batch, NULL, NULL);
 
-        if (!cl_A || !cl_B || !cl_C || !cl_sigma || !cl_delta || !cl_R || !cl_kron) {
+        if (!cl_A || !cl_B || !cl_C || errA || errB || errC || !cl_sigma || !cl_delta || !cl_R || !cl_kron) {
             mm_err << "Error: Failed to allocate device memory!";
             exit(EXIT_FAILURE);
         }
 
-        //(b) (1) copy the array to the GPU, (2) make the evaluation, (3) copy back the fitness values
-        // Transfer the host vector into device memory
-        ctx->err = clEnqueueWriteBuffer(ctx->command_queue, cl_A, CL_TRUE, 0, sizeof (float) * A_size, A, 0, NULL, NULL);
-        ctx->err |= clEnqueueWriteBuffer(ctx->command_queue, cl_B, CL_TRUE, 0, sizeof (float) * A_size, B, 0, NULL, NULL);
-        ctx->err |= clEnqueueWriteBuffer(ctx->command_queue, cl_C, CL_TRUE, 0, sizeof (float) * A_size, C, 0, NULL, NULL);
-        ctx->err |= clEnqueueWriteBuffer(ctx->command_queue, cl_sigma, CL_TRUE, 0, sizeof (int), &sigma, 0, NULL, NULL);
+        ctx->err = clEnqueueWriteBuffer(ctx->command_queue, cl_sigma, CL_TRUE, 0, sizeof (int), &sigma, 0, NULL, NULL);
         ctx->err |= clEnqueueWriteBuffer(ctx->command_queue, cl_delta, CL_TRUE, 0, sizeof (int), &delta, 0, NULL, NULL);
         ctx->err |= clEnqueueWriteBuffer(ctx->command_queue, cl_kron, CL_TRUE, 0, sizeof (float) * delta6, kron, 0, NULL, NULL);
-
         if (ctx->err != CL_SUCCESS) {
-            cerr << "Error: Failed to write to source array!" << endl << ctx->err << endl;
+            cerr << "Error: Failed to write constant parameters!" << endl << ctx->err << endl;
             exit(EXIT_FAILURE);
         }
 
-        //Execution of kernels
         cl_mem bilinear_args [] = {cl_A, cl_B, cl_C, cl_sigma, cl_delta, cl_kron, cl_R};
-        ctx->runKernel(ctx->bilinear_kernel, 7, bilinear_args);
 
-        //Read back the results from the device
-        ctx->err = clEnqueueReadBuffer(ctx->command_queue, cl_R, CL_TRUE, 0, sizeof (float) * ctx->global_size, R, 0, NULL, NULL);
-        if (ctx->err != CL_SUCCESS) {
-            cerr << "Error: Failed to read output array! " << endl << ctx->err << endl;
-            exit(1);
+        for (int offset = 0; offset < pop_sz; offset += max_batch) {
+            int cur_batch = pop_sz - offset;
+            if (cur_batch > max_batch) cur_batch = max_batch;
+            int cur_floats = cur_batch * mat_floats;
+            int mat_offset = offset * mat_floats;
+            ctx->global_size = cur_batch;
+
+            ctx->err = clEnqueueWriteBuffer(ctx->command_queue, cl_A, CL_TRUE, 0, sizeof (float) * cur_floats, A + mat_offset, 0, NULL, NULL);
+            ctx->err |= clEnqueueWriteBuffer(ctx->command_queue, cl_B, CL_TRUE, 0, sizeof (float) * cur_floats, B + mat_offset, 0, NULL, NULL);
+            ctx->err |= clEnqueueWriteBuffer(ctx->command_queue, cl_C, CL_TRUE, 0, sizeof (float) * cur_floats, C + mat_offset, 0, NULL, NULL);
+            if (ctx->err != CL_SUCCESS) {
+                cerr << "Error: Failed to write to source array!" << endl << ctx->err << endl;
+                exit(EXIT_FAILURE);
+            }
+
+            ctx->runKernel(ctx->bilinear_kernel, 7, bilinear_args);
+
+            ctx->err = clEnqueueReadBuffer(ctx->command_queue, cl_R, CL_TRUE, 0, sizeof (float) * cur_batch, R + offset, 0, NULL, NULL);
+            if (ctx->err != CL_SUCCESS) {
+                cerr << "Error: Failed to read output array! " << endl << ctx->err << endl;
+                exit(1);
+            }
         }
 
         //(c) assign the fitness values to each element of pop
-        for (int i = 0; i < pop.size(); ++i)
+        for (int i = 0; i < pop_sz; ++i)
             pop.individual(i).score(R[i]);
 
         clReleaseMemObject(cl_A);

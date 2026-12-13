@@ -9,6 +9,7 @@ MMKERNELSRC(
         __global float * C,
         __global int * g_sigma,
         __global int * g_delta,
+        __global float * reserved,
         __global float * R) // eredmeny
 {
     __private int index = get_global_id(0);
@@ -21,13 +22,13 @@ MMKERNELSRC(
     __private float err = 0;
 	__private float4 vzero = (float4)(0.0f, 0.0f, 0.0f, 0.0f);
 
-	//todo: these magical constants are UGLY; come up with a method to get rid of them
+	// Note: __local va/vb/vc assume local_size == 1 (not indexed by local_id)
     __local float4 va[54], vb[54], vc[54];
 	
 	for (int ij = 0, k = 0; ij < delta2; ++ij)
 	{
 		int r = 0;
-		for (; r < sigma/4; r += 4, ++k)
+		for (; r + 4 <= sigma; r += 4, ++k)
 		{
 			int idx0 = mat_offset + fma(delta2, r ,ij);
 			int idx1 = mat_offset + fma(delta2, (r+1) , ij);
@@ -39,8 +40,8 @@ MMKERNELSRC(
 			vc[k] = (float4)(C[idx0], C[idx1], C[idx2], C[idx3]);
 		}
 		
-		//if (sigma % 4) 10% speed increase if I take this out, 23,7 mod 4 !=0;
-		//{		
+		if (r < sigma)
+		{		
 			float buffa[4] = {0}, buffb[4] = {0}, buffc[4] = {0};
 
 			for (; r < sigma; ++r)
@@ -56,7 +57,7 @@ MMKERNELSRC(
 			vc[k] = vload4(0, buffc);			
 			
 			++k;
-		//}		
+		}		
 	}
 	
     for (int i = 0; i < delta; ++i)
