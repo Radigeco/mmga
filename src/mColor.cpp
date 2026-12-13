@@ -35,14 +35,14 @@ const char color::bf_blue        [] = "\033[1;34m";
 const char color::bf_purple      [] = "\033[1;35m";
 const char color::bf_pink        [] = "\033[1;35m";
 const char color::bf_cyan        [] = "\033[1;36m";
-const char color::bg_green       [] = "\033[41m";
-const char color::bg_red         [] = "";
-const char color::bg_white       [] = "";
-const char color::bg_yellow      [] = "";
-const char color::bg_blue        [] = "";
-const char color::bg_purple      [] = "";
-const char color::bg_pink        [] = "";
-const char color::bg_cyan        [] = "";
+const char color::bg_green       [] = "\033[42m";
+const char color::bg_red         [] = "\033[41m";
+const char color::bg_white       [] = "\033[47m";
+const char color::bg_yellow      [] = "\033[43m";
+const char color::bg_blue        [] = "\033[44m";
+const char color::bg_purple      [] = "\033[45m";
+const char color::bg_pink        [] = "\033[45m";
+const char color::bg_cyan        [] = "\033[46m";
 const char color::reset          [] = "\033[0m";
 
 //==============================================================================
