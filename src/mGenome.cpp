@@ -38,7 +38,7 @@ namespace mmga {
 
         std::stringstream ss(str);
         float g;
-        for (int k = 0; ss >> g; ++k)
+        for (int k = 0; k < this->length() && (ss >> g); ++k)
             this->gene(k, g);
 
     }

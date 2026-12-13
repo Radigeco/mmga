@@ -8,6 +8,7 @@ __kernel void cl_bilinear_alg(
         __global float * C,
         __global int * g_sigma,
         __global int * g_delta,
+        __global float * reserved,
         __global float * R) // eredmeny
 {
         __private int index = get_global_id(0);

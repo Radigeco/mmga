@@ -28,7 +28,7 @@ MMKERNELSRC(
     for (int ij = 0, k = 0; ij < delta2; ++ij)
         {
             int r = 0;
-            for (; r < sigma/4; r += 4, ++k)
+            for (; r + 4 <= sigma; r += 4, ++k)
                 {
                     int idx0 = mat_offset + delta2 * r + ij;
                     int idx1 = mat_offset + delta2 * (r+1) + ij;
@@ -40,7 +40,7 @@ MMKERNELSRC(
                     vc[k] = (float4)(C[idx0], C[idx1], C[idx2], C[idx3]);
                 }
 
-            if (sigma % 4)
+            if (r < sigma)
                 {
                     float buffa[4] = {0}, buffb[4] = {0}, buffc[4] = {0};
 
