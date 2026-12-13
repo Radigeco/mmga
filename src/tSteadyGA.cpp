@@ -36,8 +36,9 @@ void tsteadystatega(GAParameterList& list) {
     ga.parameters(list);
     ga.selector(GATournamentSelector());
     ga.scoreFilename("bog.dat"); // name of file for scores
-    ga.scoreFrequency(ngen / 10); // keep the scores of every nrgen/10th generation
-    ga.flushFrequency(ngen / 10); // specify how often to write the score to disk
+    int sfreq = (ngen >= 10) ? (ngen / 10) : 1;
+    ga.scoreFrequency(sfreq); // keep the scores of every nrgen/10th generation
+    ga.flushFrequency(sfreq); // specify how often to write the score to disk
     ga.selectScores(GAStatistics::AllScores);
     loglevel(logoff);
     ga.evolve();

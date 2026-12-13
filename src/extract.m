@@ -12,14 +12,14 @@ nrgen = fscanf(fid, '%i',1)
 bestscore = fscanf(fid, '%f',1)
 
 N=10;
-Gens=zeros(1,N);
-Avg=zeros(1,N);
-Best=zeros(1,N);
-Worst=zeros(1,N);
-Variance=zeros(1,N);
+Gens=zeros(1,N+1);
+Avg=zeros(1,N+1);
+Best=zeros(1,N+1);
+Worst=zeros(1,N+1);
+Variance=zeros(1,N+1);
 Minus=0;
-AvgplusVar=zeros(1,N);
-AvgminusVar=zeros(1,N);
+AvgplusVar=zeros(1,N+1);
+AvgminusVar=zeros(1,N+1);
 
 hold all
 grid on
@@ -35,6 +35,7 @@ for i=1:N+1
    AvgminusVar(1,i)=Avg(1,i)-Variance(1,i);
 
 end
+fclose(fid);
 
 
 %Generating the graph

@@ -83,9 +83,9 @@ namespace mmga {
     mGPUContext::~mGPUContext() {
         mm_log;
         //OpenCL specific memory cleanup
-        clReleaseContext(this->context);
-        clReleaseCommandQueue(this->command_queue);
         clReleaseKernel(this->bilinear_kernel);
+        clReleaseCommandQueue(this->command_queue);
+        clReleaseContext(this->context);
     }
 
     mGPUContext * mGPUContext::getContext() {
@@ -112,6 +112,8 @@ namespace mmga {
 
         float * kron; //host memory for precalculated kronecker products
         cl_mem cl_kron;
+        if (pop.size() == 0) return;
+
         //all operations must be performed using ctx
         mGPUContext * ctx = mGPUContext::getContext();
         int mat_floats = ((mGenome&) pop.individual(0)).length() / 3;
