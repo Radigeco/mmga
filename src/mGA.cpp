@@ -78,7 +78,7 @@ namespace mmga {
             }
         }
 
-        if (pop->best().equal(best)) {
+        if (!pop->best().equal(best)) {
             pop->destroy(GAPopulation::WORST, GAPopulation::SCALED);
             pop->add(best);
         }
@@ -109,7 +109,7 @@ namespace mmga {
 
 
         for (int i = 0; i < pop.size(); ++i) {
-            if (&gen == &pop.individual(i)) return true;
+            if (&gen == &pop.individual(i)) continue;
             if (genomeScoreDistance(gen, (mGenome&) pop.individual(i))<this->eps_geno)
                 return false;
         }
@@ -119,7 +119,7 @@ namespace mmga {
 
     bool mGA::phenoDistance(mGenome& gen, GAPopulation& pop) {
         for (int i = 0; i < pop.size(); ++i) {
-            if (&gen == &pop.individual(i)) return true;
+            if (&gen == &pop.individual(i)) continue;
 
             if (genomeGeneDistance(gen, (mGenome&) pop.individual(i))<this->eps_pheno)
                 return false;

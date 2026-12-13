@@ -22,14 +22,14 @@ namespace mmga {
     class mGA : public GASteadyStateGA {
     public:
 
-        mGA(const GAGenome& g) : GASteadyStateGA(g) {
+        mGA(const GAGenome& g) : GASteadyStateGA(g), eps_pheno(0.0f), eps_geno(0.0f) {
         }
 
-        mGA(const GAPopulation& pop) : GASteadyStateGA(pop) {
+        mGA(const GAPopulation& pop) : GASteadyStateGA(pop), eps_pheno(0.0f), eps_geno(0.0f) {
 
         }
 
-        mGA(const GASteadyStateGA ga) : GASteadyStateGA(ga) {
+        mGA(const GASteadyStateGA& ga) : GASteadyStateGA(ga), eps_pheno(0.0f), eps_geno(0.0f) {
 
         }
 

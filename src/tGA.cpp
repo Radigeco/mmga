@@ -85,7 +85,7 @@ int main(int argc, char **argv) {
     int msize = 2;
     int nrmul = 7;
     params.add("msize", "msize", GAParameter::INT, &msize);
-    params.add("nrmu", "nrmul", GAParameter::INT, &nrmul);
+    params.add("nrmul", "nrmul", GAParameter::INT, &nrmul);
     params.add("sfile", "sfile", GAParameter::STRING, &sfile);
     params.parse(argc, argv, gaTrue);
     tmga(params);
